@@ -60,10 +60,15 @@ UPLOADS = WORK / "uploads"
 OUT = Path(os.environ.get("TELA_OUTPUT_DIR", Path.home() / "tela-output"))
 SERVE_PORT = int(os.environ.get("STUDIO_SERVE_PORT", "8765"))
 TELA = find_tela()
-MODEL_ROOTS = [
-    Path(os.environ.get("TELA_MODELS", Path.home() / ".tela/models")),
-    Path(os.environ.get("COMFYUI_MODELS", Path.home() / "ComfyUI/models")),
-]
+def _build_model_roots():
+    roots = [Path(os.environ.get("TELA_MODELS", Path.home() / ".tela/models"))]
+    comfy = os.environ.get("COMFYUI_MODELS", str(Path.home() / "ComfyUI/models"))
+    if comfy and comfy.lower() not in ("off", "none"):
+        roots.append(Path(comfy))
+    return roots
+
+
+MODEL_ROOTS = _build_model_roots()
 EXTRA_CKPT_DIRS = [
     Path(p) for p in os.environ.get("STUDIO_EXTRA_CKPT_DIRS", "").split(os.pathsep) if p.strip()
 ]
@@ -252,6 +257,9 @@ def public(job):
 def run_job(job, fn):
     def worker():
         with gpu_lock:
+            if job["cancel"]:
+                job["status"], job["message"] = "cancelled", "已取消"
+                return
             job["status"], job["message"] = "running", "開始"
             t0 = time.time()
             ticker = threading.Thread(target=lambda: tick(job, t0), daemon=True)
@@ -262,7 +270,10 @@ def run_job(job, fn):
             except Cancelled:
                 job["status"], job["message"] = "cancelled", "已取消"
             except Exception as e:
-                job["status"], job["error"], job["message"] = "failed", str(e), "失敗"
+                if job["cancel"]:
+                    job["status"], job["message"] = "cancelled", "已取消"
+                else:
+                    job["status"], job["error"], job["message"] = "failed", str(e), "失敗"
             job["elapsed"] = time.time() - t0
 
     threading.Thread(target=worker, daemon=True).start()
@@ -395,7 +406,10 @@ def video_job(p):
                 break
             if v.get("status") == "failed":
                 msg = (v.get("error") or {}).get("message", "unknown error")
-                http("DELETE", f"/v1/videos/{vid}", timeout=10)
+                try:
+                    http("DELETE", f"/v1/videos/{vid}", timeout=10)
+                except Exception:
+                    pass
                 raise RuntimeError(msg)
             time.sleep(0.5)
         dest = out_name("video", "mp4", seed)
@@ -425,16 +439,14 @@ def image_job(p):
         }
         if p.get("prompt_neg"):
             payload["prompt_neg"] = p["prompt_neg"]
-        raw_refs = p.get("refs", [])
-        refs = [ref_spec(r, p.get("refsize", "")) for r in raw_refs]
+        refs = [ref_spec(r, p.get("refsize", "")) for r in p.get("refs", [])]
         path = "/v1/images/generations"
         if refs:
-            first = Path(raw_refs[0]).read_bytes()
-            payload["image"] = "data:image/png;base64," + base64.b64encode(first).decode("ascii")
-            if len(refs) > 1:
-                payload["refs"] = refs[1:]
+            payload["refs"] = refs
             path = "/v1/images/edits"
         serve.ensure(ckpt(p["checkpoint"]), quant_args(p["checkpoint"]), p.get("lora", ""), say(job))
+        if job["cancel"]:
+            raise Cancelled()
         job["message"] = "生圖中（同步，無百分比）"
         r = http("POST", path, payload)
         dest = out_name("image", "png", seed)
@@ -670,7 +682,12 @@ def cancel(job_id: str):
     job = jobs.get(job_id)
     if not job:
         raise HTTPException(404)
+    if job["status"] not in ("queued", "running"):
+        return public(job)
     job["cancel"] = True
+    if job["status"] == "queued":
+        job["status"], job["message"] = "cancelled", "已取消"
+        return public(job)
     if job["proc"] is not None:
         _kill_proc(job["proc"])
     else:
@@ -704,9 +721,10 @@ def outputs():
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--port", type=int, default=7870)
+    ap.add_argument("--host", default=os.environ.get("HOST") or "127.0.0.1")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT") or "7870"))
     a = ap.parse_args()
+    print(f"tela-Studio starting on http://{a.host}:{a.port}", flush=True)
     try:
         uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
     finally:

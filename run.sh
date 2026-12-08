@@ -12,8 +12,8 @@ pick_python() {
     echo "$HOME/ComfyUI/venv/bin/python"
     return
   fi
-  python3 -m venv .venv
-  .venv/bin/pip install -q -r requirements.txt
+  python3 -m venv .venv >&2
+  .venv/bin/pip install -q -r requirements.txt >&2
   echo ".venv/bin/python"
 }
 
@@ -21,5 +21,7 @@ PY="$(pick_python)"
 export NO_PROXY="${NO_PROXY:-127.0.0.1,localhost}"
 export no_proxy="${no_proxy:-127.0.0.1,localhost}"
 
-echo "tela-Studio starting on http://${HOST:-127.0.0.1}:${PORT:-7870}"
-exec "$PY" app.py --host "${HOST:-127.0.0.1}" --port "${PORT:-7870}"
+args=()
+if [ -n "${HOST:-}" ]; then args+=(--host "$HOST"); fi
+if [ -n "${PORT:-}" ]; then args+=(--port "$PORT"); fi
+exec "$PY" app.py ${args[@]+"${args[@]}"}

@@ -23,10 +23,10 @@ if not exist ".venv\Scripts\python.exe" (
   )
 )
 
-if "%HOST%"=="" set HOST=127.0.0.1
-if "%PORT%"=="" set PORT=7870
 if "%NO_PROXY%"=="" set NO_PROXY=127.0.0.1,localhost
 if "%no_proxy%"=="" set no_proxy=127.0.0.1,localhost
 
-echo tela-Studio starting on http://%HOST%:%PORT%
-".venv\Scripts\python.exe" app.py --host "%HOST%" --port "%PORT%"
+set ARGS=
+if not "%HOST%"=="" set ARGS=%ARGS% --host "%HOST%"
+if not "%PORT%"=="" set ARGS=%ARGS% --port "%PORT%"
+".venv\Scripts\python.exe" app.py %ARGS%
