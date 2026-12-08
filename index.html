@@ -42,8 +42,8 @@ canvas#paint{max-width:100%;border:1px solid var(--line);border-radius:6px;curso
 </head>
 <body>
 <header><h1 id="title">tela-Studio</h1><div id="stat">載入中…</div>
-<button class="sub" onclick="post('/api/serve/free').then(refresh)">釋放顯存</button>
-<button class="sub" onclick="post('/api/serve/stop').then(refresh)">停止 serve</button></header>
+<button class="sub" id="btn-free" disabled onclick="post('/api/serve/free').then(refresh).catch(e=>alert(e.message))">釋放顯存</button>
+<button class="sub" id="btn-stop" disabled onclick="post('/api/serve/stop').then(refresh).catch(e=>alert(e.message))">停止 serve</button></header>
 <nav id="nav"></nav>
 <main>
 <div>
@@ -203,7 +203,8 @@ async function watch(){while(curJob){const j=await get("/api/jobs/"+curJob.id);r
 function cancelCur(){post(`/api/jobs/${curJob.id}/cancel`)}
 async function refresh(){const [s,js]=await Promise.all([get("/api/status"),get("/api/jobs")]);const h=s.serve;
  if(s.os)$("title").textContent=`tela-Studio · ${s.os}`;
- $("stat").textContent=`serve：${h?("運行中 · "+s.serve_checkpoint):"未啟動"} ｜ 可用記憶體 ${(s.mem_available_mb/1024).toFixed(1)} GB`;
+ $("btn-free").disabled=!h;$("btn-stop").disabled=!h;
+ $("stat").textContent=`serve：${h?("運行中 · "+s.serve_checkpoint):"未啟動（生成時自動啟動）"} ｜ 可用記憶體 ${(s.mem_available_mb/1024).toFixed(1)} GB`;
  $("jobs").innerHTML=js.slice(0,10).map(j=>`<div class="job"><span class="s ${j.status}">${j.status}</span><span>${j.kind}</span><span style="flex:1;color:var(--dim)">${j.output||j.message||""}</span></div>`).join("")}
 async function loadOutputs(){const o=await get("/api/outputs");$("gal").innerHTML=o.map(f=>`<a href="${f.url}" target="_blank">${f.name.endsWith(".mp4")?`<video muted src="${f.url}"></video>`:`<img src="${f.url}">`}</a>`).join("")}
 async function loadEnv(){$("env-out").textContent="檢測中…";const e=await get("/api/env");

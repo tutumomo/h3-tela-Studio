@@ -680,6 +680,8 @@ def cancel(job_id: str):
 
 @app.post("/api/serve/free")
 def serve_free():
+    if not serve.health():
+        raise HTTPException(409, "tela serve 尚未啟動")
     http("POST", "/free")
     return {"ok": True}
 
