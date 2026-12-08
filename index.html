@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>tela-Studio</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#14161a;--panel:#1d2026;--line:#2e333c;--fg:#e6e8ec;--dim:#8b93a1;--acc:#6aa6ff;--ok:#4cc38a;--bad:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,"Noto Sans CJK TC",sans-serif}
+header{display:flex;gap:16px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+header h1{font-size:16px;margin:0}#stat{color:var(--dim);font-size:12px;flex:1}
+nav{display:flex;gap:4px;padding:8px 16px 0;border-bottom:1px solid var(--line)}
+nav button{background:none;border:0;color:var(--dim);padding:8px 14px;cursor:pointer;border-bottom:2px solid transparent;font-size:14px}
+nav button.on{color:var(--fg);border-color:var(--acc)}
+main{display:grid;grid-template-columns:minmax(380px,1fr) minmax(320px,440px);gap:16px;padding:16px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+section.tab{display:none}section.tab.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+label{display:block;color:var(--dim);font-size:12px;margin:8px 0 3px}
+input,select,textarea{width:100%;background:#101216;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font:inherit}
+textarea{min-height:90px;resize:vertical}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+button.go{background:var(--acc);color:#06101f;border:0;border-radius:6px;padding:9px 18px;font-weight:600;cursor:pointer;margin-top:12px}
+button.sub{background:#2a2f38;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.drop{border:1px dashed var(--line);border-radius:6px;padding:10px;text-align:center;color:var(--dim);cursor:pointer;font-size:12px}
+.drop.over{border-color:var(--acc);color:var(--fg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{background:#101216;border:1px solid var(--line);border-radius:14px;padding:2px 4px 2px 10px;font-size:12px;display:flex;align-items:center;gap:6px}
+.chip b{cursor:pointer;color:var(--bad);padding:0 6px}
+.hint{color:var(--dim);font-size:12px;margin-top:4px}
+.bar{height:8px;background:#101216;border-radius:4px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+video,img.res{width:100%;border-radius:6px;background:#000;margin-top:8px}
+.job{border-top:1px solid var(--line);padding:8px 0;font-size:12px;display:flex;gap:8px;align-items:center}
+.job .s{padding:1px 8px;border-radius:10px;background:#2a2f38}.s.done{color:var(--ok)}.s.failed{color:var(--bad)}
+pre{white-space:pre-wrap;font-size:12px;color:var(--dim);max-height:240px;overflow:auto}
+canvas#paint{max-width:100%;border:1px solid var(--line);border-radius:6px;cursor:crosshair;touch-action:none}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}.gal a{display:block}
+.gal video,.gal img{width:100%;height:80px;object-fit:cover;margin:0}
+.shot{border:1px solid var(--line);border-radius:6px;padding:8px;margin-top:8px}
+</style>
+</head>
+<body>
+<header><h1 id="title">tela-Studio</h1><div id="stat">載入中…</div>
+<button class="sub" onclick="post('/api/serve/free').then(refresh)">釋放顯存</button>
+<button class="sub" onclick="post('/api/serve/stop').then(refresh)">停止 serve</button></header>
+<nav id="nav"></nav>
+<main>
+<div>
+<section class="tab" id="t-video"><div class="card">
+ <label>模式</label>
+ <select id="v-mode"><option value="ref2va">多模態參考 Ref2VA（無參考＝文生影片）</option><option value="fl2va">首尾幀 FL2VA</option></select>
+ <label>Checkpoint</label><select id="v-ckpt" class="ckpt"></select>
+ <label>提示詞（用 &lt;Picture 1&gt; / &lt;Video 1&gt; / &lt;Audio 1&gt; 指代參考）</label><textarea id="v-prompt"></textarea>
+ <label>負面提示詞（CFG &gt; 1 才生效）</label><input id="v-neg">
+ <div id="v-refs"><label>參考（圖/影片/音訊，拖入或點選）</label><div class="drop" data-list="v-reflist" data-multi="1">拖檔案到這裡，或點擊選擇</div><div class="chips" id="v-reflist"></div></div>
+ <div id="v-frames" style="display:none"><div class="row"><div><label>首幀（必填）</label><div class="drop" data-list="v-first">選擇首幀</div><div class="chips" id="v-first"></div></div>
+ <div><label>尾幀（可空）</label><div class="drop" data-list="v-last">選擇尾幀</div><div class="chips" id="v-last"></div></div></div></div>
+ <div class="row"><div><label>寬</label><input id="v-w" type="number" value="832" step="32"></div><div><label>高</label><input id="v-h" type="number" value="480" step="32"></div>
+ <div><label>秒數</label><input id="v-sec" type="number" value="3" step="0.5" min="0.5"></div><div><label>種子（-1 隨機）</label><input id="v-seed" type="number" value="-1"></div></div>
+ <div class="hint" id="v-hint"></div>
+ <div class="row"><div><label>畫質檔</label><select id="v-q"><option value="fast">快速 lcm/5</option><option value="standard">標準 euler/12</option><option value="high">高質量 euler/20</option></select></div>
+ <div><label>音訊</label><select id="v-audio"><option>generate</option><option>forced</option><option>none</option></select></div>
+ <div><label>參考快取</label><select id="v-cache"><option>off</option><option>auto</option><option>dna</option></select></div>
+ <div><label>顯存上限</label><select id="v-vram"><option>auto</option><option>6gb</option><option>8gb</option><option>12gb</option><option>16gb</option><option>24gb</option></select></div></div>
+ <label>LoRA（可空）</label><select id="v-lora" class="lora"></select>
+ <label>RefMod（Ref2VA，可複選）</label><select id="v-refmod" class="refmod" multiple size="3"></select>
+ <button class="go" onclick="submitVideo()">開始生成</button></div></section>
+
+<section class="tab" id="t-image"><div class="card">
+ <label>Checkpoint（需 image 權重）</label><select id="i-ckpt" class="ckpt"></select>
+ <label>提示詞</label><textarea id="i-prompt"></textarea>
+ <label>參考圖（可空＝文生圖；有＝圖像編輯）</label><div class="drop" data-list="i-reflist" data-multi="1">拖入參考圖</div><div class="chips" id="i-reflist"></div>
+ <div class="row"><div><label>寬</label><input id="i-w" type="number" value="1024" step="32"></div><div><label>高</label><input id="i-h" type="number" value="1024" step="32"></div>
+ <div><label>種子</label><input id="i-seed" type="number" value="-1"></div><div><label>畫質檔</label><select id="i-q"><option value="fast">快速</option><option value="standard">標準</option><option value="high" selected>高質量</option></select></div></div>
+ <button class="go" onclick="submitImage()">生成圖片</button></div></section>
+
+<section class="tab" id="t-inpaint"><div class="card">
+ <label>Checkpoint（image 權重）</label><select id="p-ckpt" class="ckpt"></select>
+ <label>底圖</label><div class="drop" id="p-drop">選擇底圖</div>
+ <div id="p-tools" style="display:none"><label>在圖上塗抹要重繪的區域（白＝重繪，黑＝保留）</label>
+ <canvas id="paint"></canvas>
+ <div class="row" style="margin-top:6px"><div><label>筆刷</label><input id="p-brush" type="range" min="4" max="200" value="40"></div>
+ <button class="sub" onclick="toolErase=false">畫</button><button class="sub" onclick="toolErase=true">擦</button>
+ <button class="sub" onclick="maskFill(0)">清空</button><button class="sub" onclick="maskInvert()">反選</button></div></div>
+ <label>提示詞（描述重繪後的樣子）</label><textarea id="p-prompt"></textarea>
+ <div class="row"><div><label>重繪強度</label><input id="p-denoise" type="number" value="0.85" step="0.05" min="0.05" max="1"></div>
+ <div><label>羽化 px</label><input id="p-feather" type="number" value="8"></div><div><label>種子</label><input id="p-seed" type="number" value="-1"></div>
+ <div><label>畫質檔</label><select id="p-q"><option value="fast">快速</option><option value="standard">標準</option><option value="high" selected>高質量</option></select></div></div>
+ <label><input type="checkbox" id="p-dd" checked style="width:auto"> 差分擴散</label>
+ <label><input type="checkbox" id="p-ff" style="width:auto"> 人臉修復（需要蒙版）</label>
+ <div class="hint">局部重繪走 tela CLI：會先釋放常駐 serve，所以跑完後下次生成需重新載入權重。</div>
+ <button class="go" onclick="submitInpaint()">開始重繪</button></div></section>
+
+<section class="tab" id="t-board"><div class="card">
+ <label>Checkpoint（Ref2VA / FL2VA）</label><select id="b-ckpt" class="ckpt"></select>
+ <div class="row"><div><label>寬</label><input id="b-w" type="number" value="832" step="32"></div><div><label>高</label><input id="b-h" type="number" value="480" step="32"></div>
+ <div><label>種子</label><input id="b-seed" type="number" value="1"></div><div><label>畫質檔</label><select id="b-q"><option value="fast">快速</option><option value="standard">標準</option><option value="high">高質量</option></select></div></div>
+ <div id="b-shots"></div><button class="sub" style="margin-top:8px" onclick="addShot()">＋ 新增鏡頭</button>
+ <div class="hint">勾「接上一鏡」＝以上一鏡尾幀作首幀；跑完由 tela 自動拼成單一 mp4。</div>
+ <button class="go" onclick="submitBoard()">開始生成分鏡</button></div></section>
+
+<section class="tab" id="t-refmod"><div class="card">
+ <label>名稱（英文）</label><input id="r-name" placeholder="my_character">
+ <label>同一角色的 1~4 張圖</label><div class="drop" data-list="r-reflist" data-multi="1">拖入參考圖</div><div class="chips" id="r-reflist"></div>
+ <button class="go" onclick="submitRefmod()">生成 RefMod</button>
+ <div class="hint">生成後會出現在影片頁的 RefMod 清單。</div></div></section>
+
+<section class="tab" id="t-env"><div class="card"><button class="sub" onclick="loadEnv()">重新檢測</button><pre id="env-out"></pre></div></section>
+</div>
+
+<aside>
+ <div class="card"><b>目前任務</b><div id="cur">尚無任務</div><div class="bar"><i id="curbar"></i></div><div id="curmsg" class="hint"></div><div id="curres"></div>
+ <button class="sub" id="cancelbtn" style="display:none" onclick="cancelCur()">取消（會關閉 serve）</button></div>
+ <div class="card"><b>任務紀錄</b><div id="jobs"></div></div>
+ <div class="card"><b>輸出</b> <button class="sub" onclick="loadOutputs()">刷新</button><div class="gal" id="gal"></div></div>
+</aside>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const tabs=[["video","影片"],["image","AI 生圖"],["inpaint","局部重繪"],["board","分鏡"],["refmod","RefMod"],["env","環境"]];
+let curJob=null,lists={},toolErase=false;
+async function post(u,b){const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})});
+ if(!r.ok)throw new Error(await r.text());return r.json()}
+async function get(u){return (await fetch(u)).json()}
+tabs.forEach(([k,n],i)=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>show(k);b.id="nb-"+k;$("nav").appendChild(b)});
+function show(k){tabs.forEach(([t])=>{$("t-"+t).classList.toggle("on",t==k);$("nb-"+t).classList.toggle("on",t==k)});if(k=="env")loadEnv()}
+show("video");
+
+// ---- uploads & chip lists
+async function upload(files){const fd=new FormData();[...files].forEach(f=>fd.append("files",f));
+ const r=await fetch("/api/upload",{method:"POST",body:fd});if(!r.ok){alert("上傳失敗："+await r.text());return []}return r.json()}
+function chips(id){const el=$(id);el.innerHTML="";(lists[id]||[]).forEach((f,i)=>{const c=document.createElement("span");c.className="chip";c.textContent=f.name;
+ const x=document.createElement("b");x.textContent="×";x.onclick=()=>{lists[id].splice(i,1);chips(id)};c.appendChild(x);el.appendChild(c)})}
+document.querySelectorAll(".drop[data-list]").forEach(d=>{const id=d.dataset.list,multi=d.dataset.multi;
+ const inp=document.createElement("input");inp.type="file";inp.hidden=true;if(multi)inp.multiple=true;d.after(inp);
+ const take=async fs=>{const up=await upload(fs);lists[id]=multi?(lists[id]||[]).concat(up):up.slice(0,1);chips(id)};
+ d.onclick=()=>inp.click();inp.onchange=()=>take(inp.files);
+ d.ondragover=e=>{e.preventDefault();d.classList.add("over")};d.ondragleave=()=>d.classList.remove("over");
+ d.ondrop=e=>{e.preventDefault();d.classList.remove("over");take(e.dataTransfer.files)}});
+const paths=id=>(lists[id]||[]).map(f=>f.path);
+
+// ---- models
+function fill(cls,items,blank){document.querySelectorAll("select."+cls).forEach(s=>{const keep=[...s.selectedOptions].map(o=>o.value);s.innerHTML=blank?'<option value="">（無）</option>':"";
+ items.forEach(m=>{const st=m.status,mark=st?(st.ok?"✅ ":"⛔ "):"";const o=new Option(`${mark}${m.name} (${m.gb} GB)${st&&!st.ok?" — 不支援":""}`,m.name);
+ if(st){o.title=st.note;if(!st.ok)o.disabled=true}o.selected=keep.includes(m.name);s.add(o)})})}
+async function loadModels(){const m=await get("/api/models");fill("ckpt",m.checkpoints);fill("lora",m.loras,true);fill("refmod",m.refmods);
+ const pick=(id,re)=>{const o=[...$(id).options].find(o=>!o.disabled&&re.test(o.value));if(o)$(id).value=o.value};
+ pick("v-ckpt",/ref2va|fl2va/i);pick("v-ckpt",/^minimax_h3_ref2va_pruned_int8_convrot/i);pick("i-ckpt",/image/i);pick("i-ckpt",/^minimax_h3_image_pruned_int8_convrot/i);pick("p-ckpt",/image/i);pick("p-ckpt",/^minimax_h3_image_pruned_int8_convrot/i);pick("b-ckpt",/^minimax_h3_ref2va_pruned_int8_convrot/i)}
+$("v-mode").onchange=()=>{const f=$("v-mode").value=="fl2va";$("v-refs").style.display=f?"none":"";$("v-frames").style.display=f?"":"none"};
+function hint(){const k=Math.max(0,Math.round(($("v-sec").value*24-5)/17)),fr=17*k+5;$("v-hint").textContent=`幀數對齊 17k+5：${fr} 幀 ≈ ${(fr/24).toFixed(2)} 秒`}
+$("v-sec").oninput=hint;hint();
+
+// ---- submit helpers
+const base=(p,pre)=>({checkpoint:$(pre+"-ckpt").value,prompt:$(pre+"-prompt").value,seed:+$(pre+"-seed").value,quality:$(pre+"-q").value,
+ width:+($(pre+"-w")||{value:0}).value,height:+($(pre+"-h")||{value:0}).value,...p});
+async function track(promise){try{curJob=await promise;watch()}catch(e){alert(e.message)}}
+function submitVideo(){const fl=$("v-mode").value=="fl2va";
+ if(fl&&!lists["v-first"])return alert("FL2VA 需要首幀");
+ const ref=[...$("v-refmod").selectedOptions].map(o=>({name:o.value.replace(/\.safetensors$/,""),strength:1.0}));
+ track(post("/api/video",{...base({},"v"),prompt_neg:$("v-neg").value,seconds:+$("v-sec").value,audio:$("v-audio").value,ref_cache:$("v-cache").value,
+  vram_budget:$("v-vram").value,lora:$("v-lora").value,refmods:fl?[]:ref,refs:fl?[]:paths("v-reflist"),
+  first_frame:fl?paths("v-first")[0]:"",last_frame:fl?(paths("v-last")[0]||""):""}))}
+function submitImage(){track(post("/api/image",{...base({},"i"),refs:paths("i-reflist")}))}
+function submitRefmod(){if(!$("r-name").value||!paths("r-reflist").length)return alert("需要名稱與參考圖");
+ track(post("/api/refmod",{name:$("r-name").value,refs:paths("r-reflist")}).then(j=>{setTimeout(loadModels,4000);return j}))}
+
+// ---- inpaint canvas
+let baseImg=null,maskC=document.createElement("canvas"),maskX=maskC.getContext("2d"),disp=$("paint"),dx=disp.getContext("2d"),painting=false;
+$("p-drop").onclick=()=>{const i=document.createElement("input");i.type="file";i.accept="image/*";i.onchange=async()=>{
+ const up=(await upload(i.files))[0];lists.canvas=up;baseImg=new Image();baseImg.onload=()=>{maskC.width=baseImg.width;maskC.height=baseImg.height;
+ const s=Math.min(1,760/baseImg.width);disp.width=baseImg.width*s;disp.height=baseImg.height*s;$("p-tools").style.display="";maskFill(0)};baseImg.src=up.url};i.click()};
+function redraw(){dx.clearRect(0,0,disp.width,disp.height);dx.drawImage(baseImg,0,0,disp.width,disp.height);dx.globalAlpha=.5;dx.globalCompositeOperation="screen";
+ dx.drawImage(maskC,0,0,disp.width,disp.height);dx.globalAlpha=1;dx.globalCompositeOperation="source-over"}
+function maskFill(v){maskX.fillStyle=v?"#fff":"#000";maskX.fillRect(0,0,maskC.width,maskC.height);redraw()}
+function maskInvert(){const d=maskX.getImageData(0,0,maskC.width,maskC.height);for(let i=0;i<d.data.length;i+=4){d.data[i]=d.data[i+1]=d.data[i+2]=255-d.data[i]}maskX.putImageData(d,0,0);redraw()}
+function stroke(e){const r=disp.getBoundingClientRect(),k=maskC.width/r.width,x=(e.clientX-r.left)*k,y=(e.clientY-r.top)*k;
+ maskX.fillStyle=toolErase?"#000":"#fff";maskX.beginPath();maskX.arc(x,y,$("p-brush").value*k/2,0,7);maskX.fill();redraw()}
+disp.onpointerdown=e=>{painting=true;disp.setPointerCapture(e.pointerId);stroke(e)};disp.onpointermove=e=>painting&&stroke(e);disp.onpointerup=()=>painting=false;
+async function submitInpaint(){if(!lists.canvas)return alert("先選底圖");
+ const blob=await new Promise(r=>maskC.toBlob(r,"image/png"));const up=(await upload([new File([blob],"mask.png")]))[0];
+ track(post("/api/inpaint",{checkpoint:$("p-ckpt").value,prompt:$("p-prompt").value,seed:+$("p-seed").value,quality:$("p-q").value,canvas:lists.canvas.path,mask:up.path,
+  denoise:+$("p-denoise").value,feather:+$("p-feather").value,diff_diffusion:$("p-dd").checked,facefix:$("p-ff").checked}))}
+
+// ---- storyboard
+let shotN=0;
+function addShot(){const id="s"+(shotN++),d=document.createElement("div");d.className="shot";d.dataset.id=id;
+ d.innerHTML=`<label>鏡頭提示詞</label><textarea class="sp"></textarea><div class="row"><div><label>秒數</label><input class="ss" type="number" value="2" step="0.5"></div>
+ <div><label><input class="sc" type="checkbox" checked style="width:auto"> 接上一鏡</label></div></div>
+ <div class="drop" data-list="${id}" data-multi="1">本鏡參考圖</div><div class="chips" id="${id}"></div><button class="sub" onclick="this.parentNode.remove()">刪除此鏡</button>`;
+ $("b-shots").appendChild(d);const dr=d.querySelector(".drop"),inp=document.createElement("input");inp.type="file";inp.multiple=true;inp.hidden=true;dr.after(inp);
+ dr.onclick=()=>inp.click();inp.onchange=async()=>{lists[id]=(lists[id]||[]).concat(await upload(inp.files));chips(id)}}
+addShot();
+function submitBoard(){const shots=[...document.querySelectorAll(".shot")].map((d,i)=>({prompt:d.querySelector(".sp").value,seconds:+d.querySelector(".ss").value,
+ chain:d.querySelector(".sc").checked,refs:paths(d.dataset.id)})).filter(s=>s.prompt);if(!shots.length)return alert("至少一個鏡頭提示詞");
+ track(post("/api/board",{...base({},"b"),prompt:"",shots}))}
+
+// ---- jobs & status
+function render(j){$("cur").textContent=`${j.kind} · ${j.status} · ${j.elapsed.toFixed(0)}s`;$("curbar").style.width=j.progress+"%";
+ $("curmsg").textContent=j.error?j.error:j.message;$("cancelbtn").style.display=(j.status=="running"||j.status=="queued")?"":"none";
+ const r=$("curres");if(j.output&&r.dataset.id!=j.id){r.dataset.id=j.id;r.innerHTML=j.output.endsWith(".mp4")?`<video controls autoplay loop src="/outputs/${j.output}"></video>`:`<img class="res" src="/outputs/${j.output}">`}}
+async function watch(){while(curJob){const j=await get("/api/jobs/"+curJob.id);render(j);if(!["queued","running"].includes(j.status)){loadOutputs();refresh();return}await new Promise(r=>setTimeout(r,700))}}
+function cancelCur(){post(`/api/jobs/${curJob.id}/cancel`)}
+async function refresh(){const [s,js]=await Promise.all([get("/api/status"),get("/api/jobs")]);const h=s.serve;
+ if(s.os)$("title").textContent=`tela-Studio · ${s.os}`;
+ $("stat").textContent=`serve：${h?("運行中 · "+s.serve_checkpoint):"未啟動"} ｜ 可用記憶體 ${(s.mem_available_mb/1024).toFixed(1)} GB`;
+ $("jobs").innerHTML=js.slice(0,10).map(j=>`<div class="job"><span class="s ${j.status}">${j.status}</span><span>${j.kind}</span><span style="flex:1;color:var(--dim)">${j.output||j.message||""}</span></div>`).join("")}
+async function loadOutputs(){const o=await get("/api/outputs");$("gal").innerHTML=o.map(f=>`<a href="${f.url}" target="_blank">${f.name.endsWith(".mp4")?`<video muted src="${f.url}"></video>`:`<img src="${f.url}">`}</a>`).join("")}
+async function loadEnv(){$("env-out").textContent="檢測中…";const e=await get("/api/env");
+ $("env-out").textContent=`系統：${e.os}\ntela：${e.tela_bin}\n${e.version}\nffmpeg：${e.ffmpeg?"ok":"缺"}\n輸出目錄：${e.output_dir}\n模型目錄：${(e.model_roots||[]).join(" | ")}\n額外權重目錄：${(e.extra_ckpt_dirs||[]).join(" | ")||"（無）"}\n\n`+JSON.stringify(e.doctor,null,2)}
+loadModels();loadOutputs();refresh();setInterval(refresh,4000);
+</script>
+</body>
+</html>

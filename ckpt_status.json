@@ -1,0 +1,14 @@
+{
+  "minimax_h3_ref2va_pruned_int8_convrot.safetensors": {"ok": true, "note": "Ref2VA 實測通過"},
+  "minimax_h3_fl2va_pruned_int8_convrot_ssd.safetensors": {"ok": true, "note": "FL2VA 實測通過"},
+  "minimax_h3_image_pruned_int8_convrot.safetensors": {"ok": true, "note": "生圖實測通過"},
+  "Minimax-h3_Singularity_ref2va_v2_pruned_int8.safetensors": {"ok": true, "note": "Ref2VA 實測通過"},
+  "DasiwaMinimaxH3_dasiwaREF2VAHybridV1.safetensors": {"ok": true, "note": "Ref2VA 實測通過"},
+  "minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors": {"ok": true, "note": "Ref2VA 實測通過"},
+  "minimaxH3INT8INT4_ref2vaINT8Pruned.safetensors": {"ok": true, "note": "Ref2VA 實測通過"},
+  "minimax_h3_ref2va_int8_convrot.safetensors": {"ok": false, "note": "未裁剪的完整格式，tela 找不到 blocks.0 張量"},
+  "minimax_h3_ref2va_XUELUO_int8_convrot.safetensors": {"ok": false, "note": "未裁剪的完整格式，tela 找不到 blocks.0 張量"},
+  "minimaxH3Ref2vaXUELUO_v10.safetensors": {"ok": false, "note": "未裁剪的完整格式，tela 找不到 blocks.0 張量"},
+  "minimaxH3PrunedFp8_ref2vaPrunedFp8.safetensors": {"ok": false, "note": "FP8 格式，tela 只吃 INT8"},
+  "minimax_h3_image_pruned_w4a8.safetensors": {"ok": false, "note": "ComfyUI 格式的 W4A8，tela 讀不了（shape 不符）"}
+}
